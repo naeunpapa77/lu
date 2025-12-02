@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>한글 통글자 놀이</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Jua&display=swap');
+
+        body {
+            font-family: 'Jua', sans-serif; /* 친근한 폰트 사용 */
+            /* 배경색을 따뜻한 파스텔 톤(연한 크림색)으로 변경 */
+            background-color: #FFF9E5;
+            user-select: none; /* 텍스트 드래그 방지 */
+            touch-action: manipulation; /* 모바일 터치 최적화 */
+        }
+
+        .word-card {
+            transition: all 0.2s cubic-bezier(0.25, 0.8, 0.25, 1);
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1), 0 1px 3px rgba(0,0,0,0.08);
+            cursor: pointer;
+            font-size: 26.6px; /* 약 20pt 환산 (1pt ≈ 1.33px) 이상 */
+        }
+
+        .word-card:active {
+            transform: scale(0.95);
+            box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+        }
+
+        /* 클릭 시 튀어오르는 효과 */
+        .pop-animation {
+            animation: pop 0.4s ease-out;
+        }
+
+        @keyframes pop {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.2); }
+            100% { transform: scale(1); }
+        }
+
+        /* 칭찬 스티커 효과 */
+        .confetti {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 5rem;
+            pointer-events: none;
+            opacity: 0;
+            z-index: 100;
+        }
+
+        .confetti.show {
+            animation: fadeUp 1.5s ease-out forwards;
+        }
+
+        @keyframes fadeUp {
+            0% { opacity: 1; transform: translate(-50%, -50%) scale(0.5); }
+            50% { opacity: 1; transform: translate(-50%, -100%) scale(1.2); }
+            100% { opacity: 0; transform: translate(-50%, -150%) scale(1); }
+        }
+
+        /* 큰 화면 보기 모달 */
+        #display-modal {
+            background-color: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(5px);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center p-4">
+
+    <!-- 헤더 -->
+    <header class="w-full max-w-4xl text-center mb-6 mt-4">
+        <!-- 따뜻한 배경에 어울리도록 헤더 텍스트 색상을 조금 더 부드러운 톤으로 조정할 수 있으나, 가독성을 위해 파란색 유지 또는 조정 가능 -->
+        <h1 class="text-4xl md:text-5xl text-orange-500 mb-2">한글 통글자 놀이</h1>
+        <p class="text-gray-600 text-lg">글자를 눌러보세요!</p>
+    </header>
+
+    <!-- 카테고리 선택 (선택 사항) -->
+    <div class="flex gap-2 mb-6 flex-wrap justify-center">
+        <button onclick="setCategory('all')" class="px-4 py-2 bg-orange-400 text-white rounded-full hover:bg-orange-500 transition text-xl shadow-md">전체</button>
+        <button onclick="setCategory('family')" class="px-4 py-2 bg-pink-400 text-white rounded-full hover:bg-pink-500 transition text-xl shadow-md">가족/사람</button>
+        <button onclick="setCategory('animal')" class="px-4 py-2 bg-green-500 text-white rounded-full hover:bg-green-600 transition text-xl shadow-md">동물</button>
+        <button onclick="setCategory('food')" class="px-4 py-2 bg-yellow-500 text-white rounded-full hover:bg-yellow-600 transition text-xl shadow-md">음식</button>
+        <button onclick="setCategory('object')" class="px-4 py-2 bg-purple-400 text-white rounded-full hover:bg-purple-500 transition text-xl shadow-md">사물</button>
+    </div>
+
+    <!-- 단어 그리드 -->
+    <main id="word-grid" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 w-full max-w-5xl">
+        <!-- 자바스크립트로 카드가 생성됩니다 -->
+    </main>
+
+    <!-- 클릭 시 확대 효과 및 피드백 영역 -->
+    <div id="display-modal" class="fixed inset-0 flex flex-col items-center justify-center hidden z-50" onclick="closeModal()">
+        <div id="modal-content" class="text-9xl font-bold text-gray-800 mb-8 animate-bounce">
+            <!-- 선택한 단어가 여기 표시됩니다 -->
+        </div>
+        <div class="text-3xl text-gray-500 animate-pulse">
+            (화면을 터치하면 닫혀요)
+        </div>
+    </div>
+
+    <!-- 칭찬 이모티콘 컨테이너 -->
+    <div id="reward-container" class="confetti">🌟</div>
+
+    <script>
+        // 데이터: 카테고리별 단어 목록
+        // 배경이 따뜻한 색이므로 카드 색상들도 조금 더 선명하거나 따뜻한 계열과 어울리게 유지
+        const wordData = [
+            { text: "엄마", category: "family", color: "bg-pink-100 border-pink-300 text-pink-700" },
+            { text: "아빠", category: "family", color: "bg-blue-100 border-blue-300 text-blue-700" },
+            { text: "나", category: "family", color: "bg-yellow-100 border-yellow-300 text-yellow-700" },
+            { text: "선생님", category: "family", color: "bg-purple-100 border-purple-300 text-purple-700" },
+            { text: "친구", category: "family", color: "bg-green-100 border-green-300 text-green-700" },
+            
+            { text: "강아지", category: "animal", color: "bg-orange-100 border-orange-300 text-orange-700" },
+            { text: "고양이", category: "animal", color: "bg-gray-100 border-gray-300 text-gray-700" },
+            { text: "사자", category: "animal", color: "bg-yellow-100 border-yellow-300 text-yellow-800" },
+            { text: "나비", category: "animal", color: "bg-red-100 border-red-300 text-red-700" },
+            { text: "물고기", category: "animal", color: "bg-blue-100 border-blue-300 text-blue-700" },
+
+            { text: "사과", category: "food", color: "bg-red-100 border-red-300 text-red-700" },
+            { text: "바나나", category: "food", color: "bg-yellow-100 border-yellow-300 text-yellow-700" },
+            { text: "우유", category: "food", color: "bg-blue-50 border-blue-200 text-blue-600" },
+            { text: "빵", category: "food", color: "bg-orange-100 border-orange-300 text-orange-700" },
+            { text: "물", category: "food", color: "bg-cyan-100 border-cyan-300 text-cyan-700" },
+
+            { text: "자동차", category: "object", color: "bg-indigo-100 border-indigo-300 text-indigo-700" },
+            { text: "학교", category: "object", color: "bg-emerald-100 border-emerald-300 text-emerald-700" },
+            { text: "모자", category: "object", color: "bg-yellow-50 border-yellow-200 text-yellow-600" },
+            { text: "신발", category: "object", color: "bg-slate-100 border-slate-300 text-slate-700" },
+            { text: "가방", category: "object", color: "bg-rose-100 border-rose-300 text-rose-700" }
+        ];
+
+        let currentCategory = 'all';
+        const grid = document.getElementById('word-grid');
+        const modal = document.getElementById('display-modal');
+        const modalContent = document.getElementById('modal-content');
+        const rewardContainer = document.getElementById('reward-container');
+
+        // TTS (음성 합성) 초기화
+        const synth = window.speechSynthesis;
+        let voices = [];
+
+        function setVoice() {
+            voices = synth.getVoices();
+        }
+
+        if (speechSynthesis.onvoiceschanged !== undefined) {
+            speechSynthesis.onvoiceschanged = setVoice;
+        }
+
+        // 클릭 시 소리 재생 함수
+        function speak(text) {
+            // TTS가 진행 중이면 취소하고 새로 시작
+            if (synth.speaking) {
+                synth.cancel();
+            }
+
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'ko-KR'; // 한국어 설정
+            utterance.rate = 0.9; // 특수교육 대상자를 위해 약간 천천히
+            utterance.pitch = 1.1; // 약간 높은 톤으로 친근하게
+            synth.speak(utterance);
+        }
+
+        // 카드 생성 함수
+        function renderCards() {
+            grid.innerHTML = ''; // 초기화
+            
+            const filteredData = currentCategory === 'all' 
+                ? wordData 
+                : wordData.filter(item => item.category === currentCategory);
+
+            filteredData.forEach(item => {
+                const card = document.createElement('div');
+                // Tailwind 클래스 조합: 높이 설정, 중앙 정렬, 테두리, 둥근 모서리, 큰 글씨
+                card.className = `word-card ${item.color} border-4 rounded-3xl h-40 flex items-center justify-center text-4xl font-bold`;
+                card.innerText = item.text;
+                
+                // 접근성: ARIA 라벨
+                card.setAttribute('role', 'button');
+                card.setAttribute('aria-label', item.text);
+
+                // 이벤트 리스너: 클릭 시 소리 재생 + 시각 효과
+                card.addEventListener('click', () => handleCardClick(item.text, card));
+
+                grid.appendChild(card);
+            });
+        }
+
+        function handleCardClick(text, element) {
+            // 1. 소리 재생 (요청하신 기능: 각 글자 클릭 시 관련 글자 말소리)
+            speak(text);
+
+            // 2. 카드 팝업 애니메이션 효과
+            element.classList.remove('pop-animation');
+            void element.offsetWidth; // 리플로우 트리거
+            element.classList.add('pop-animation');
+
+            // 3. 모달 띄우기 (200ms 딜레이 후 자연스럽게)
+            setTimeout(() => {
+                modalContent.innerText = text;
+                modal.classList.remove('hidden');
+            }, 150);
+
+            // 4. 칭찬 효과 (랜덤 이모지)
+            showReward();
+        }
+
+        function closeModal() {
+            modal.classList.add('hidden');
+        }
+
+        function showReward() {
+            const rewards = ['🌟', '💖', '👍', '🌈', '🎉', '🍎'];
+            const randomReward = rewards[Math.floor(Math.random() * rewards.length)];
+            
+            rewardContainer.innerText = randomReward;
+            rewardContainer.classList.remove('show');
+            void rewardContainer.offsetWidth;
+            rewardContainer.classList.add('show');
+        }
+
+        function setCategory(category) {
+            currentCategory = category;
+            speak(getCategoryName(category)); // 카테고리 이름 읽어주기
+            renderCards();
+        }
+
+        function getCategoryName(cat) {
+            switch(cat) {
+                case 'all': return '모두';
+                case 'family': return '가족과 사람';
+                case 'animal': return '동물';
+                case 'food': return '음식';
+                case 'object': return '물건';
+                default: return '';
+            }
+        }
+
+        // 초기 실행
+        renderCards();
+        setVoice();
+
+    </script>
+</body>
+</html>
